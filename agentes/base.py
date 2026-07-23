@@ -20,5 +20,13 @@ class Agente(ABC):
     def reiniciar(self) -> None:
         """Chamado no início de cada episódio. Sobrescreva se guardar estado."""
 
-    def observar(self, recompensa: float, terminou: bool) -> None:
-        """Retorno do ambiente depois da ação. Serve para quem aprende."""
+    def observar(
+        self, recompensa: float, terminou: bool, truncado: bool = False
+    ) -> None:
+        """Retorno do ambiente depois da ação. Serve para quem aprende.
+
+        `terminou` é fim de jogo de verdade, quando alguém chega aos 21 pontos.
+        `truncado` é o corte artificial em `max_cycles`, com a partida ainda em
+        andamento. Quem aprende precisa separar os dois: no primeiro caso o
+        estado seguinte não vale nada, no segundo ele valeria, só não foi visto.
+        """

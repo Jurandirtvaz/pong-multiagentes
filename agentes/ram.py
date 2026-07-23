@@ -30,6 +30,10 @@ RAQUETE_Y_MAXIMO = 203
 BOLA_Y_MINIMO = 45
 BOLA_Y_MAXIMO = 207
 
+# Extremos horizontais da bola em jogo, medidos junto com os verticais.
+BOLA_X_MINIMO = 52
+BOLA_X_MAXIMO = 205
+
 # Bola e raquete não usam a mesma origem vertical: nas rebatidas o bola_y fica
 # uns 10 pixels acima do byte da raquete.
 DESLOCAMENTO_RAQUETE = 10.0

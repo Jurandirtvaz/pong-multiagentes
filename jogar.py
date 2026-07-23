@@ -45,8 +45,11 @@ def jogar_episodio(
         observacoes, recompensas, terminacoes, truncamentos, _ = env.step(acoes)
         for nome, r in recompensas.items():
             total[nome] += r
-            fim = terminacoes.get(nome, False) or truncamentos.get(nome, False)
-            agentes[nome].observar(r, fim)
+            agentes[nome].observar(
+                r,
+                terminacoes.get(nome, False),
+                truncamentos.get(nome, False),
+            )
         if atraso:
             time.sleep(atraso)
 

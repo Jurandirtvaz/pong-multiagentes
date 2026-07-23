@@ -1,15 +1,17 @@
-"""Treina o agente de reforco por Q-learning online.
+"""Treina o agente de reforço por Q-learning online.
 
-O agente aprende enquanto joga partidas completas contra um oponente fixo. A
-cada episodio, as recompensas observadas atualizam a tabela Q e o valor de
-epsilon cai aos poucos, para equilibrar exploracao e exploracao no inicio e
-explotacao no fim.
+O agente aprende jogando contra um oponente fixo. A cada episódio as recompensas
+observadas atualizam a tabela Q e o epsilon cai um pouco, saindo da exploração
+para o aproveitamento do que já foi aprendido.
 
-Uso:
-    python treinar_reforco.py
-    python treinar_reforco.py --episodios 500 --adversario heuristico
-    python treinar_reforco.py --lado direita --saida agentes/politica_reforco_direita.npz
-    python treinar_reforco.py --inicial agentes/politica_reforco.npz
+Contra o heurístico o treino só anda se partir de uma política já formada contra
+o aleatório, mesma coisa que trava o genético. E a política vale para um lado só,
+então cobrir o torneio exige as duas corridas:
+
+    python treinar_reforco.py --lado esquerda
+    python treinar_reforco.py --lado direita
+    python treinar_reforco.py --adversario heuristico \
+        --inicial agentes/politica_reforco_esquerda.npz
 """
 
 from __future__ import annotations
@@ -20,24 +22,33 @@ from pathlib import Path
 
 import numpy as np
 
-from agentes.fabrica import criar_agente
-from agentes.reforco import ARQUIVO_POLITICA, AgenteReforco, salvar_politica
-from ambiente_pong import AGENTE_DIREITA, AGENTE_ESQUERDA, MAX_CICLOS, criar_ambiente
+from agentes.fabrica import TODOS, criar_agente
+from agentes.reforco import AgenteReforco, arquivo_politica, salvar_politica
+from ambiente_pong import AGENTE_DIREITA, AGENTE_ESQUERDA, criar_ambiente
 from jogar import jogar_episodio
+
+# O epsilon decai por episódio, então o que gasta exploração é a quantidade de
+# partidas e não o tamanho delas. Partidas curtas rendem mais decaimento pelo
+# mesmo tempo de simulação.
+CICLOS_TREINO = 4000
 
 
 def main() -> None:
-    parser = argparse.ArgumentParser(description="Treino do agente de reforco")
-    parser.add_argument("--episodios", type=int, default=200)
+    parser = argparse.ArgumentParser(description="Treino do agente de reforço")
+    parser.add_argument("--episodios", type=int, default=800)
     parser.add_argument("--lado", choices=("esquerda", "direita"), default="esquerda")
-    parser.add_argument("--adversario", default="aleatorio")
-    parser.add_argument("--max-ciclos", type=int, default=MAX_CICLOS)
+    parser.add_argument("--adversario", choices=TODOS, default="aleatorio")
+    parser.add_argument("--max-ciclos", type=int, default=CICLOS_TREINO)
     parser.add_argument("--seed", type=int, default=0)
-    parser.add_argument("--saida", default=str(ARQUIVO_POLITICA))
+    parser.add_argument(
+        "--saida",
+        default=None,
+        help="padrão: agentes/politica_reforco_<lado>.npz",
+    )
     parser.add_argument(
         "--inicial",
         default=None,
-        help="continua de uma politica salva anteriormente",
+        help="continua de uma política salva anteriormente",
     )
     parser.add_argument("--taxa-aprendizado", type=float, default=0.12)
     parser.add_argument("--desconto", type=float, default=0.95)
@@ -47,7 +58,9 @@ def main() -> None:
     args = parser.parse_args()
 
     if args.inicial and not Path(args.inicial).exists():
-        parser.error(f"arquivo inicial nao encontrado: {args.inicial}")
+        parser.error(f"arquivo inicial não encontrado: {args.inicial}")
+
+    saida = args.saida or arquivo_politica(args.lado)
 
     env = criar_ambiente(max_cycles=args.max_ciclos)
     env.reset(seed=args.seed)
@@ -71,8 +84,8 @@ def main() -> None:
     nome_oponente = AGENTE_DIREITA if args.lado == "esquerda" else AGENTE_ESQUERDA
 
     print(
-        f"Treino por reforco: lado {args.lado} contra {args.adversario} | "
-        f"episodios: {args.episodios} | max ciclos: {args.max_ciclos}"
+        f"Treino por reforço: lado {args.lado} contra {args.adversario} | "
+        f"episódios: {args.episodios} | máx ciclos: {args.max_ciclos}"
     )
     if args.inicial:
         print(f"Continuando de: {args.inicial}")
@@ -96,8 +109,8 @@ def main() -> None:
         janela = historico[-20:]
         media = float(np.mean(janela)) if janela else 0.0
         print(
-            f"Episodio {episodio + 1:>4}/{args.episodios}: "
-            f"saldo {saldo:+6.0f}   media 20 {media:+6.2f}   "
+            f"Episódio {episodio + 1:>4}/{args.episodios}: "
+            f"saldo {saldo:+6.0f}   média 20 {media:+6.2f}   "
             f"epsilon {agente.epsilon:5.3f}   "
             f"({time.time() - inicio:5.0f}s)"
         )
@@ -106,7 +119,7 @@ def main() -> None:
 
     caminho = salvar_politica(
         agente._q,
-        args.saida,
+        saida,
         historico=np.array(historico),
         lado=args.lado,
         adversario=args.adversario,
@@ -116,7 +129,7 @@ def main() -> None:
         desconto=args.desconto,
     )
     print(f"\nEstados aprendidos: {len(agente._q)}")
-    print(f"Politica salva em {caminho}")
+    print(f"Política salva em {caminho}")
 
 
 if __name__ == "__main__":

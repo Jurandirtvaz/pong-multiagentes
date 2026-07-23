@@ -34,5 +34,10 @@ def criar_agente(tipo: str, lado: str, n_acoes: int, seed: int = 0) -> Agente:
     if tipo == "genetico":
         return AgenteGenetico(lado=lado)
     if tipo == "reforco":
-        return AgenteReforco(lado=lado, n_acoes=n_acoes, seed=seed)
+        # jogar.py e torneio.py são avaliação, não treino: com o epsilon padrão de
+        # 0.15 uma ação em cada sete sairia aleatória mesmo com a política pronta,
+        # e o torneio mediria exploração. O treino instancia a classe direto.
+        return AgenteReforco(
+            lado=lado, n_acoes=n_acoes, seed=seed, epsilon=0.0, epsilon_min=0.0
+        )
     raise ValueError(f"tipo de agente desconhecido: {tipo}")
