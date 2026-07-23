@@ -8,7 +8,7 @@ Cada confronto roda nos dois lados, com o mesmo número de partidas em cada
 raquete, porque quem saca e quem recebe não jogam a mesma partida.
 
 Uso:
-    python torneio.py                                    # aleatório, heurístico, genético
+    python torneio.py                                    # os quatro agentes
     python torneio.py --episodios 5
     python torneio.py --sem-baseline                     # tira o aleatório
     python torneio.py --tipos heuristico heuristico_preditivo   # variantes
@@ -121,8 +121,10 @@ def main() -> None:
     for a, b in combinations(tipos, 2):
         seed = args.seed
         # O mesmo confronto com os lados trocados, para anular vantagem de lado.
+        # As duas ordens usam as mesmas sementes de propósito: assim o ambiente
+        # começa igual nas duas e a única diferença é quem está em cada raquete.
         saldos_a = disputar(env, a, b, n_acoes, args.episodios, seed)
-        saldos_b = disputar(env, b, a, n_acoes, args.episodios, seed + 100)
+        saldos_b = disputar(env, b, a, n_acoes, args.episodios, seed)
 
         for saldo in saldos_a:
             placares[a].registrar(saldo)
