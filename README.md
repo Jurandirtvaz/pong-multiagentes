@@ -420,32 +420,3 @@ A política é treinada para um lado só. Para cobrir os dois, rode duas vezes
 mudando o `--lado`; o `--saida` acompanha sozinho.
 
 `scripts/inspecionar_ram.py` aceita só `--passos` (padrão 400).
-
-## Limitações
-
-- Não há testes automatizados. A conferência do mapa da RAM é o
-  `scripts/inspecionar_ram.py`, e a dos agentes é o `torneio.py`.
-- O agente genético nunca escolhe a ação parado: a rede evoluída sempre devolve
-  sobe ou desce. Isso não trava nada, mas explica o tremor da raquete quando
-  a bola está longe.
-- O `reforco` não generaliza fora dos 1.872 estados da chave. O que a
-  discretização joga fora, ele não vê: dentro de um bin de `bola_x` de 10 pixels,
-  bola perto e bola longe são o mesmo estado.
-- A política do `reforco` foi treinada contra o `aleatorio` e depois contra o
-  `heuristico`. Contra um agente novo, com outro padrão de jogo, não há garantia
-  de que os mesmos valores Q sirvam.
-
-## Próximos passos
-
-Adicionar em `agentes/`, todos herdando de `Agente` (`base.py`):
-
-- [x] agente heurístico
-- [x] agente genético (rede de 43 pesos evoluída pelo placar)
-- [x] agente de aprendizado por reforço
-
-Cada agente novo só precisa implementar `agir(observacao) -> int` e registrar o
-nome em `agentes/fabrica.py`.
-
-## Licença
-
-MIT, em `LICENSE`.
