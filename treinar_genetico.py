@@ -21,7 +21,7 @@ import time
 
 import numpy as np
 
-from agentes.fabrica import criar_agente
+from agentes.fabrica import TODOS, criar_agente
 from agentes.genetico import (
     ARQUIVO_PESOS,
     N_GENES,
@@ -120,7 +120,9 @@ def main() -> None:
     parser.add_argument(
         "--lado", choices=("esquerda", "direita", "ambos"), default="ambos"
     )
-    parser.add_argument("--adversario", default="aleatorio")
+    # Com choices, o nome errado falha na hora, e nao depois de montar o
+    # ambiente, como jogar.py e torneio.py ja faziam.
+    parser.add_argument("--adversario", choices=TODOS, default="aleatorio")
     parser.add_argument("--seed", type=int, default=0)
     parser.add_argument("--saida", default=str(ARQUIVO_PESOS))
     parser.add_argument(

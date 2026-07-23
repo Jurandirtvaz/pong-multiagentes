@@ -51,7 +51,11 @@ ARQUIVO_PESOS = Path(__file__).with_name("pesos_genetico.npz")
 # Escalas usadas para normalizar as entradas.
 ALTURA_TELA = BOLA_Y_MAXIMO - BOLA_Y_MINIMO
 CENTRO_TELA = (BOLA_Y_MINIMO + BOLA_Y_MAXIMO) / 2
-LARGURA_CAMPO = 128.0  # distância entre as duas raquetes, medida na RAM
+# Escala da distância horizontal. A separação real entre as raquetes é 188 - 64
+# = 124, mas o divisor é só normalização e entrou no treino como 128. Trocar por
+# 124 muda a entrada da rede e invalida os pesos de pesos_genetico.npz, então
+# quem mexer aqui precisa retreinar.
+LARGURA_CAMPO = 128.0
 VELOCIDADE_TIPICA = 8.0
 
 
