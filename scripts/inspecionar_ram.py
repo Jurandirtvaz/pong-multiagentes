@@ -31,6 +31,9 @@ from ambiente_pong import AGENTE_DIREITA, AGENTE_ESQUERDA, criar_ambiente  # noq
 # Conjunto mínimo de ações do Pong (full_action_space=False).
 NOOP, FIRE, CIMA, BAIXO = 0, 1, 2, 3
 
+# Tamanho da observação: a RAM inteira do console.
+N_BYTES_RAM = 128
+
 
 def coletar(env, acao_esquerda: int, acao_direita: int, passos: int) -> np.ndarray:
     """Roda com ações fixas e devolve a matriz (passos, 128) da RAM."""
@@ -45,11 +48,23 @@ def coletar(env, acao_esquerda: int, acao_direita: int, passos: int) -> np.ndarr
         if not env.agents:
             break
         historico.append(np.asarray(observacoes[AGENTE_ESQUERDA], dtype=np.int64))
+    # Sem passos coletados o array ficaria com shape (0,) e quebraria quem
+    # indexa por byte, então a forma vazia já sai com as 128 colunas.
+    if not historico:
+        return np.empty((0, N_BYTES_RAM), dtype=np.int64)
     return np.array(historico)
 
 
 def tendencia(historico: np.ndarray) -> np.ndarray:
-    """Inclinação média de cada byte no tempo. Positiva quer dizer subindo."""
+    """Inclinação média de cada byte no tempo. Positiva quer dizer subindo.
+
+    Com menos de dois passos não há inclinação a medir e o denominador zera, o
+    que só acontece se o episódio terminar logo na largada. Nesse caso devolve
+    zeros, e os testes que usam isso ficam sem byte nenhum para reportar.
+    """
+    if len(historico) < 2:
+        return np.zeros(N_BYTES_RAM)
+
     passos = np.arange(len(historico), dtype=np.float64)
     passos = passos - passos.mean()
     centrado = historico - historico.mean(axis=0)
@@ -76,6 +91,9 @@ def testar_controle(env, passos: int) -> None:
         forca = np.minimum(np.abs(com_cima), np.abs(com_baixo)) * inverteu
 
         print(f"\nRaquete {lado}, bytes que seguem o comando:")
+        if not forca.any():
+            print("  nenhum byte reagiu. Tente aumentar --passos.")
+            continue
         for byte in np.argsort(forca)[::-1][:3]:
             if forca[byte] == 0:
                 continue
@@ -90,14 +108,10 @@ def testar_controle(env, passos: int) -> None:
     print(f"  raquete direita  = byte {mapa_ram.BYTE_RAQUETE_DIREITA}")
 
 
-def testar_variacao(env, passos: int) -> np.ndarray:
-    print()
-    print("=" * 70)
-    print("2. TESTE DE VARIAÇÃO: bytes que mudam a cada passo, bola inclusa")
-    print("=" * 70)
-
-    observacoes, _ = env.reset(seed=1)
-    rng = np.random.default_rng(0)
+def coletar_aleatorio(env, passos: int, seed: int) -> np.ndarray:
+    """Roda com ações sorteadas e devolve a matriz (passos, 128) da RAM."""
+    observacoes, _ = env.reset(seed=seed)
+    rng = np.random.default_rng(seed)
     n_acoes = env.action_space(AGENTE_ESQUERDA).n
     historico = []
     for _ in range(passos):
@@ -108,8 +122,22 @@ def testar_variacao(env, passos: int) -> np.ndarray:
         if not env.agents:
             break
         historico.append(np.asarray(observacoes[AGENTE_ESQUERDA], dtype=np.int64))
+    if not historico:
+        return np.empty((0, N_BYTES_RAM), dtype=np.int64)
+    return np.array(historico)
 
-    historico = np.array(historico)
+
+def testar_variacao(env, passos: int) -> np.ndarray:
+    print()
+    print("=" * 70)
+    print("2. TESTE DE VARIAÇÃO: bytes que mudam a cada passo, bola inclusa")
+    print("=" * 70)
+
+    historico = coletar_aleatorio(env, passos, seed=1)
+    if len(historico) < 2:
+        print("\n  Passos de menos para comparar. Tente aumentar --passos.")
+        return historico
+
     mudancas = (np.diff(historico, axis=0) != 0).mean(axis=0)
 
     print("\nTop 10 bytes por frequência de mudança:")
@@ -171,6 +199,11 @@ def calibrar_eixo(env, passos: int) -> None:
     no_topo = coletar(env, CIMA, CIMA, passos)
     no_fundo = coletar(env, BAIXO, BAIXO, passos)
 
+    # Mesma proteção do teste 1: sem passos não há mínimo nem máximo a calcular.
+    if len(no_topo) == 0 or len(no_fundo) == 0:
+        print("  Nenhum passo coletado. Tente aumentar --passos.")
+        return
+
     for rotulo, byte in (
         ("raquete esquerda", mapa_ram.BYTE_RAQUETE_ESQUERDA),
         ("raquete direita", mapa_ram.BYTE_RAQUETE_DIREITA),
@@ -206,19 +239,10 @@ def analisar_rebatidas(env, passos: int) -> None:
     print("5. REBATIDAS: coluna da raquete, lado de cada byte e deslocamento")
     print("=" * 70)
 
-    observacoes, _ = env.reset(seed=7)
-    rng = np.random.default_rng(1)
-    n_acoes = env.action_space(AGENTE_ESQUERDA).n
-    historico = []
-    for _ in range(passos):
-        if not env.agents:
-            break
-        acoes = {nome: int(rng.integers(n_acoes)) for nome in env.agents}
-        observacoes, _, _, _, _ = env.step(acoes)
-        if not env.agents:
-            break
-        historico.append(np.asarray(observacoes[AGENTE_ESQUERDA], dtype=np.int64))
-    historico = np.array(historico)
+    historico = coletar_aleatorio(env, passos, seed=7)
+    if len(historico) < 2:
+        print("\n  Passos de menos para achar rebatida. Tente aumentar --passos.")
+        return
 
     bola_x = historico[:, mapa_ram.BYTE_BOLA_X].astype(float)
     bola_y = historico[:, mapa_ram.BYTE_BOLA_Y].astype(float)
